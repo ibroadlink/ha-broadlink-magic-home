@@ -1,0 +1,36 @@
+[project]
+name = "ha-broadlink-magic-home"
+version = "0.1.0"
+description = "Home Assistant custom integration for BroadLink Magic Home families."
+requires-python = ">=3.14.2"
+license = "Apache-2.0"
+
+[dependency-groups]
+dev = [
+  "broadlink-magic==0.1.1",
+  "homeassistant==2026.12.1",
+  "pytest-cov",
+  "pytest-homeassistant==2026.12.1",
+  "pytest-timeout",
+  "ruff",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Let Home Assistant install its httpx alias before respx is imported.
+addopts = "-p no:respx"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "UP", "W"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components", "tests"]
+combine-as-imports = true

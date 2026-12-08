@@ -1,0 +1,115 @@
+{
+    "config": {
+        "abort": {
+            "already_configured": "设备已配置",
+            "cannot_listen": "Home Assistant 无法监听 UDP 端口 12346，请确认该端口未被占用。",
+            "gateway_in_other_family": "该家庭中有网关已属于已导入的家庭 {family}。请先删除那个家庭，或从中移除该网关，再导入此家庭。",
+            "invalid_import": "App 上传的家庭数据无效。",
+            "multiple_families": "App 一次上传了多个家庭，请每次只导出一个家庭。",
+            "no_gateway": "导入的家庭中没有受支持的网关。",
+            "no_url": "Home Assistant 没有 Magic Home App 能访问到的地址。",
+            "reconfigure_successful": "Magic Home 家庭已更新。"
+        },
+        "flow_title": "{name}",
+        "progress": {
+            "wait_for_import": "正在等待 Magic Home App 上传家庭"
+        },
+        "step": {
+            "confirm": {
+                "description": "导入 `{family_name}`？其中有 {gateway_count} 个网关、{device_count} 个设备。",
+                "title": "确认 Magic Home 家庭"
+            },
+            "import_timeout": {
+                "description": "三分钟内没有导入家庭。选择「提交」生成新的二维码。",
+                "title": "导入超时"
+            },
+            "user": {
+                "data": {
+                    "qr": "家庭导入二维码"
+                },
+                "data_description": {
+                    "qr": "用 BroadLink Magic Home App 扫描此二维码。"
+                },
+                "description": "设备状态上报需要网关 Wi-Fi 固件 62341 或更新版本。打开 BroadLink Magic Home App 扫描此二维码，并让网关连接到本 Home Assistant 主机的 UDP 端口 12346。导入地址为 `{import_url}`。App 提示上传成功后，选择「提交」。",
+                "title": "导入 Magic Home 家庭"
+            },
+            "wait_for_import": {
+                "description": "正在等待 App 上传家庭。",
+                "title": "等待 Magic Home"
+            }
+        }
+    },
+    "entity": {
+        "climate": {
+            "floor_heating": {
+                "name": "地暖"
+            }
+        },
+        "fan": {
+            "fresh_air": {
+                "name": "新风",
+                "state_attributes": {
+                    "preset_mode": {
+                        "state": {
+                            "cool": "制冷",
+                            "fresh_air": "新风",
+                            "purify": "净化",
+                            "sleep": "睡眠",
+                            "smart": "智能",
+                            "turbo": "强劲"
+                        }
+                    }
+                }
+            }
+        },
+        "light": {
+            "drying_rack_light": {
+                "name": "照明"
+            }
+        },
+        "switch": {
+            "channel": {
+                "name": "第 {channel} 路"
+            },
+            "power": {
+                "name": "电源"
+            }
+        }
+    },
+    "exceptions": {
+        "cannot_listen": {
+            "message": "Home Assistant 无法监听 Magic Home 网关使用的 UDP 端口 12346，请确认该端口未被占用。"
+        },
+        "device_not_addressable": {
+            "message": "无法控制 {device}，导入的家庭中没有它的地址"
+        },
+        "gateway_offline": {
+            "message": "导入家庭中的网关都不在线"
+        },
+        "invalid_scene": {
+            "message": "场景 {scene} 的场景 ID 无效"
+        },
+        "rm_command_not_supported": {
+            "message": "{device} 不支持按键 {command}"
+        },
+        "rm_device_not_found": {
+            "message": "没有找到目标 {device_id} 对应的受支持 RM 子设备"
+        }
+    },
+    "services": {
+        "send_rm_command": {
+            "description": "通过 RM MAX 网关发送 RM 子设备的一个按键。",
+            "fields": {
+                "command": {
+                    "description": "设备导入按键列表中的按键名，或自学习按键的名称，例如 menu。",
+                    "name": "按键"
+                },
+                "device_id": {
+                    "description": "发送按键的 RM 子设备。",
+                    "name": "设备"
+                }
+            },
+            "name": "发送 RM 按键"
+        }
+    }
+}

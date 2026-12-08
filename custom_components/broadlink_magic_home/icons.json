@@ -1,0 +1,19 @@
+{
+  "entity": {
+    "climate": {
+      "floor_heating": {
+        "default": "mdi:heating-coil"
+      }
+    },
+    "fan": {
+      "fresh_air": {
+        "default": "mdi:air-filter"
+      }
+    }
+  },
+  "services": {
+    "send_rm_command": {
+      "service": "mdi:remote"
+    }
+  }
+}
