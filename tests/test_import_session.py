@@ -3,6 +3,7 @@
 from broadlink_magic import Family
 from homeassistant.core import HomeAssistant
 
+from custom_components.broadlink_magic_home.const import IMPORT_TIMEOUT
 from custom_components.broadlink_magic_home.import_session import (
     ImportSessionManager,
     get_import_manager,
@@ -15,7 +16,7 @@ def test_expired_and_removed_sessions() -> None:
     assert manager.get("unknown") is None
 
     session = manager.create()
-    session.created_at = 0
+    session.created_at -= IMPORT_TIMEOUT
     assert session.complete([Family("family", "Home", "00010203")]) is False
     assert manager.get(session.project_id) is None
     assert manager.active_sessions == ()

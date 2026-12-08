@@ -11,7 +11,11 @@ from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant.typing import ClientSessionGenerator
 
-from custom_components.broadlink_magic_home.const import DOMAIN, IMPORT_PATH
+from custom_components.broadlink_magic_home.const import (
+    DOMAIN,
+    IMPORT_PATH,
+    IMPORT_TIMEOUT,
+)
 from custom_components.broadlink_magic_home.import_session import (
     get_import_manager,
 )
@@ -157,7 +161,7 @@ async def test_expired_and_removed_sessions_are_rejected(
     client = await hass_client()
 
     expired = manager.create()
-    expired.created_at = 0
+    expired.created_at -= IMPORT_TIMEOUT
     response = await client.post(
         f"{IMPORT_PATH}?projectid={expired.project_id}", data=_payload()
     )
