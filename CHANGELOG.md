@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1
+
+- Fix QR family imports from some Magic Home Android builds failing with
+  "mtag data is not valid JSON" (#1). Requires `broadlink-magic` 0.1.2.
+
 ## 0.1.0
 
 First release in the Home Assistant Marketplace.

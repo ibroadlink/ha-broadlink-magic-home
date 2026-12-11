@@ -7,7 +7,7 @@ license = "Apache-2.0"
 
 [dependency-groups]
 dev = [
-  "broadlink-magic==0.1.1",
+  "broadlink-magic==0.1.2",
   "homeassistant==2026.12.1",
   "pytest-cov",
   "pytest-homeassistant==2026.12.1",
