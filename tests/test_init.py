@@ -21,6 +21,40 @@ from custom_components.broadlink_magic_home.const import DOMAIN, UPDATE_INTERVAL
 pytestmark = pytest.mark.usefixtures("socket_enabled")
 
 
+async def test_stale_shared_gateway_keeps_other_integration(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+) -> None:
+    """Test removing a dropped gateway keeps another integration's device."""
+    config_entry.add_to_hass(hass)
+    other_entry = MockConfigEntry(domain="broadlink")
+    other_entry.add_to_hass(hass)
+    mac = "a1b2c3d4e5f6"
+    connection = (dr.CONNECTION_NETWORK_MAC, mac)
+    other = device_registry.async_get_or_create(
+        config_entry_id=other_entry.entry_id,
+        identifiers={("broadlink", mac)},
+        connections={connection},
+    )
+    ours = device_registry.async_get_or_create(
+        config_entry_id=config_entry.entry_id,
+        identifiers={(DOMAIN, f"gateway:{mac}")},
+        connections={connection},
+    )
+    assert ours.id != other.id
+
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert device_registry.async_get(ours.id) is None
+    other = device_registry.async_get(other.id)
+    assert other is not None
+    assert other.config_entry_id == other_entry.entry_id
+    assert other.identifiers == {("broadlink", mac)}
+    assert other.connections == {(dr.CONNECTION_NETWORK_MAC, dr.format_mac(mac))}
+
+
 async def test_setup_registry_and_unload(
     hass: HomeAssistant,
     config_entry: MockConfigEntry,
