@@ -1,5 +1,6 @@
 """Tests for BroadLink Magic RM child entities."""
 
+import asyncio
 import base64
 import json
 from pathlib import Path
@@ -440,6 +441,81 @@ def _rm_child(index: int, spid: str, name: str, functions: list[dict[str, object
         "devname": name,
         "extend": json.dumps({"functionList": functions}),
     }
+
+
+async def test_rf_repeat_options(hass: HomeAssistant, mock_send: AsyncMock) -> None:
+    """Repeat per device, supersede motion immediately and stop on unload."""
+    keys = [{"function": "extend", "name": "lift", "type": 1}]
+    entry = _entry_for_devices(
+        [
+            {
+                "did": "00000000000000000000a1b2c3d4e5f6",
+                "pid": "0000000000000000000000008baf0000",
+                "mac": "a1b2c3d4e5f6",
+                "devname": "RM Max",
+            },
+            _rm_child(1, "2ab2", "Curtain", []),
+            _rm_child(2, "deb1", "RF", keys),
+            _rm_child(3, "32af", "IR", keys),
+        ]
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    flow = hass.config_entries.options
+    coordinator = entry.runtime_data
+    send = coordinator.async_send_rm_commands
+    curtain = coordinator.family.rm_curtain_devices[0]
+    rf, ir = coordinator.family.rm_learned_devices
+    await send(curtain, ["open"])
+    assert not coordinator._repeats
+
+    async def configure(name, count, interval):
+        result = await flow.async_init(entry.entry_id)
+        choices = result["data_schema"].schema["device"].config["options"]
+        assert len(choices) == 2
+        key = next(item["value"] for item in choices if item["label"].startswith(name))
+        form = await flow.async_configure(result["flow_id"], {"device": key})
+        assert form["data_schema"]({}) == entry.options.get("rf_repeat", {}).get(
+            key, {"count": 1, "interval_ms": 300}
+        )
+        result = await flow.async_configure(
+            form["flow_id"], {"count": count, "interval_ms": interval}
+        )
+        assert result["type"] == "create_entry"
+
+    await configure("Curtain", 5, 1000)
+    await configure("RF", 2, 100)
+    await configure("Curtain", 3, 100)
+    mock_send.reset_mock()
+    await send(curtain, ["open"])
+    await send(rf, ["lift"])
+    await send(ir, ["lift"])
+    await send(curtain, ["stop"])
+    assert mock_send.await_count == 4
+    await asyncio.gather(*coordinator._repeats.values())
+    calls = mock_send.await_args_list
+    assert [c for c in calls if c.args[0] == curtain.short_addr] == [
+        calls[0],
+        calls[3],
+        calls[3],
+        calls[3],
+    ]
+    assert calls[0] != calls[3]
+    assert calls.count(calls[1]) == 2
+    assert calls.count(calls[2]) == 1
+    assert not coordinator._repeats
+
+    mock_send.reset_mock()
+    mock_send.side_effect = [1, 0, 1]
+    await send(curtain, ["close"])
+    await asyncio.gather(*coordinator._repeats.values())
+    assert mock_send.await_count == 2
+    await send(curtain, ["open"])
+    pending = list(coordinator._repeats.values())
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert pending[0].cancelled()
 
 
 async def test_imported_function_list_drives_rm_entities(

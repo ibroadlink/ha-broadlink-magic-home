@@ -1,4 +1,25 @@
 {
+    "options": {
+        "abort": {
+            "no_rf_devices": "No eligible RF curtain or learned RF device is available."
+        },
+        "step": {
+            "init": {
+                "title": "RF command repeats",
+                "data": {
+                    "device": "RF device"
+                }
+            },
+            "repeat": {
+                "title": "RF commands for {device}",
+                "description": "Set the count to 1 to send once. A new command cancels pending repeats for this device. All learned keys on the device share this setting. Keep it at 1 if any key toggles power or movement.",
+                "data": {
+                    "count": "Total transmissions",
+                    "interval_ms": "Interval between transmissions"
+                }
+            }
+        }
+    },
     "config": {
         "abort": {
             "already_configured": "Device is already configured",

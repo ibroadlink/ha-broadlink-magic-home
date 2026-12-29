@@ -6,15 +6,25 @@ from urllib.parse import urlencode, urlparse
 
 from broadlink_magic import DiscoveredRMMax, Family
 from broadlink_magic.const import RM_MAX_DEVTYPE
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 import probatio
 
 from .const import DOMAIN, IMPORT_PATH
+from .coordinator import rf_repeat_key
 from .gateway_listener import DATA_GATEWAY_LISTENER, async_get_gateway_listener
-from .helpers import family_to_entry_data, gateways_from_entry_data
+from .helpers import (
+    family_from_entry_data,
+    family_to_entry_data,
+    gateways_from_entry_data,
+)
 from .import_session import ImportSession, get_import_manager
 from .import_view import async_register_import_view
 
@@ -23,6 +33,12 @@ class BroadlinkMagicHomeFlowHandler(ConfigFlow, domain=DOMAIN):
     """Import a Magic Home family from the BroadLink app."""
 
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
+        """Configure RF repeats per device."""
+        return RFOptionsFlow()
 
     _session: ImportSession | None = None
     _import_task: asyncio.Task[None] | None = None
@@ -243,4 +259,82 @@ class BroadlinkMagicHomeFlowHandler(ConfigFlow, domain=DOMAIN):
                 "gateway_count": str(len(self._gateways)),
                 "device_count": str(len(self._family.devices)),
             },
+        )
+
+
+class RFOptionsFlow(OptionsFlow):
+    """Edit one RF device without replacing other devices' settings."""
+
+    _key: str
+    _label: str
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Select an imported curtain or learned RF device."""
+        family = family_from_entry_data(dict(self.config_entry.data))
+        devices = {
+            key: f"{device.name} ({device.short_addr})"
+            for device in (*family.rm_curtain_devices, *family.rm_learned_devices)
+            if device.short_addr is not None and (key := rf_repeat_key(device))
+        }
+        if not devices:
+            return self.async_abort(reason="no_rf_devices")
+        if user_input is not None:
+            self._key = user_input["device"]
+            if self._key not in devices:
+                return self.async_abort(reason="no_rf_devices")
+            self._label = devices[self._key]
+            return await self.async_step_repeat()
+        return self.async_show_form(
+            step_id="init",
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required("device"): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=[
+                                selector.SelectOptionDict(value=key, label=label)
+                                for key, label in devices.items()
+                            ]
+                        )
+                    )
+                }
+            ),
+        )
+
+    async def async_step_repeat(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Save the total number of transmissions and delay in milliseconds."""
+        options = dict(self.config_entry.options)
+        repeats = dict(options.get("rf_repeat", {}))
+        if user_input is not None:
+            repeats[self._key] = {k: int(v) for k, v in user_input.items()}
+            options["rf_repeat"] = repeats
+            return self.async_create_entry(data=options)
+
+        current = repeats.get(self._key, {})
+        return self.async_show_form(
+            step_id="repeat",
+            description_placeholders={"device": self._label},
+            data_schema=probatio.Schema(
+                {
+                    probatio.Required(
+                        "count", default=current.get("count", 1)
+                    ): selector.NumberSelector(
+                        selector.NumberSelectorConfig(min=1, max=5, step=1)
+                    ),
+                    probatio.Required(
+                        "interval_ms", default=current.get("interval_ms", 300)
+                    ): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=100,
+                            max=1000,
+                            step=1,
+                            unit_of_measurement="ms",
+                            mode=selector.NumberSelectorMode.BOX,
+                        )
+                    ),
+                }
+            ),
         )

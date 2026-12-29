@@ -1,4 +1,25 @@
 {
+    "options": {
+        "abort": {
+            "no_rf_devices": "没有可配置的射频窗帘或射频学习设备。"
+        },
+        "step": {
+            "init": {
+                "title": "射频命令重发",
+                "data": {
+                    "device": "射频设备"
+                }
+            },
+            "repeat": {
+                "title": "{device} 的射频命令",
+                "description": "发送总次数为 1 时不重发。新命令会取消该设备尚未发送的旧命令。学习设备的所有按键共用此设置，如果有单键切换开关或运动状态的按键，请保持为 1。",
+                "data": {
+                    "count": "发送总次数（含首次）",
+                    "interval_ms": "发送间隔"
+                }
+            }
+        }
+    },
     "config": {
         "abort": {
             "already_configured": "设备已配置",

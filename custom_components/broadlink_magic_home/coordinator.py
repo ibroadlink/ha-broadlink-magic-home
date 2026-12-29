@@ -1,5 +1,6 @@
 """Family coordinator for BroadLink Magic."""
 
+import asyncio
 import logging
 from typing import Any, override
 
@@ -8,6 +9,7 @@ from broadlink_magic import (
     GatewaySet,
     ImportedDevice,
     ImportedScene,
+    RMProfile,
     encode_ac_attribute,
     encode_profile_commands,
     encode_switch_channel,
@@ -21,6 +23,13 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from .const import DOMAIN, UPDATE_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def rf_repeat_key(device: ImportedDevice) -> str | None:
+    """Keep learned RF settings separate from native curtain settings."""
+    if device.rm_profile in (RMProfile.CURTAIN, RMProfile.LEARNED_RF):
+        return f"{device.rm_profile.value}:{device.stable_id}"
+    return None
 
 
 def _short_addr(device: ImportedDevice) -> int:
@@ -61,6 +70,7 @@ class FamilyCoordinator(DataUpdateCoordinator[GatewaySet]):
         """Initialize the family coordinator."""
         self.family = family
         self.gateway_set = gateway_set
+        self._repeats: dict[str, asyncio.Task[None]] = {}
         self.device_states: dict[str, dict[str, Any]] = {}
         self.report_serials: dict[str, int] = {}
         self.gateway_set.set_report_callback(self._handle_fastcon_report)
@@ -134,8 +144,35 @@ class FamilyCoordinator(DataUpdateCoordinator[GatewaySet]):
             device.functions,
             channel_count=device.channel_count,
         )
+        key = rf_repeat_key(device)
+        if key and (previous := self._repeats.pop(key, None)):
+            previous.cancel()
         sent = await self.gateway_set.send_remote_payloads(short_addr, payloads)
         _ensure_sent(sent)
+        if not key or len(commands) != 1:
+            return
+        settings = self.config_entry.options.get("rf_repeat", {}).get(key, {})
+        count = settings.get("count", 1)
+        interval = settings.get("interval_ms", 300)
+        if not (2 <= count <= 5 and 100 <= interval <= 1000):
+            return
+
+        async def repeat() -> None:
+            try:
+                for _ in range(count - 1):
+                    await asyncio.sleep(interval / 1000)
+                    if not await self.gateway_set.send_remote_payloads(
+                        short_addr, payloads
+                    ):
+                        _LOGGER.debug("Stopped RF repeats: no online gateway")
+                        return
+            finally:
+                if self._repeats.get(key) is asyncio.current_task():
+                    del self._repeats[key]
+
+        self._repeats[key] = self.config_entry.async_create_background_task(
+            self.hass, repeat(), "Repeat RM RF command"
+        )
 
     async def async_send_ac(
         self,
