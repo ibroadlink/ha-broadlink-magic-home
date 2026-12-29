@@ -33,7 +33,7 @@ from .const import (
 def rm_command_supported(device: ImportedDevice, command: str) -> bool:
     """Return whether an RM child device can send a named command."""
     return device.rm_profile is not None and supports_profile_command(
-        device.rm_profile, command, device.functions
+        device.rm_profile, command, device.functions, channel_count=device.channel_count
     )
 
 
@@ -41,7 +41,7 @@ def rm_relay_channels(device: ImportedDevice) -> list[int]:
     """Return the relay-panel channels that have both on and off keys."""
     return [
         channel
-        for channel in range(1, 4)
+        for channel in range(1, device.channel_count + 1)
         if rm_command_supported(device, f"channel_{channel}_on")
         and rm_command_supported(device, f"channel_{channel}_off")
     ]
@@ -157,6 +157,9 @@ def family_from_entry_data(data: dict[str, Any]) -> Family:
     ]
     if any("is_rm_child" not in item for item in data[CONF_DEVICES]):
         mark_rm_children(devices)
+    else:
+        for device in devices:
+            device.refresh_rm_panel()
     return Family(
         family_id=data[CONF_FAMILY_ID],
         name=data[CONF_FAMILY_NAME],

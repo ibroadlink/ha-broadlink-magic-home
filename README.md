@@ -193,8 +193,9 @@ reliable group state.
 
 RM child devices are infrared or RF devices controlled through an `RM MAX`
 gateway. The family import includes the key list of each device and the code
-of every key. Home Assistant sends these imported codes and only offers the
-functions the device actually has. For example, a drying rack that only has a
+of every key. Home Assistant uses the key list to determine available actions.
+Air conditioners, curtains, and relay panels use device-specific commands
+instead of single key codes. For example, a drying rack that only has a
 raise key only offers an open action.
 
 IR and RF devices do not report their state. Their entities show the state from
@@ -214,7 +215,8 @@ conditioner, changes made with the original remote control are not shown.
 - **Light**: a light with on and off.
 - **Water heater, humidifier**: a switch.
 - **Robot vacuum**: a vacuum with start and return to base.
-- **Relay panel**: one switch per channel that has on and off keys.
+- **Relay panel**: up to eight channels. If a key list is available, only
+  channels with both on and off keys appear as switches.
 - **Learned IR or RF device**: one button per learned key, named after the key.
 
 ### Send RM command

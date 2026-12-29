@@ -34,6 +34,7 @@ from custom_components.broadlink_magic_home.const import (
 from custom_components.broadlink_magic_home.helpers import (
     family_from_entry_data,
     family_to_entry_data,
+    rm_relay_channels,
 )
 
 pytestmark = pytest.mark.usefixtures("socket_enabled")
@@ -76,6 +77,39 @@ def _entry_for_family() -> MockConfigEntry:
         data={
             **family_to_entry_data(family, gateways),
         },
+    )
+
+
+@pytest.mark.parametrize(("pid", "width"), [("57b1", 1), ("59b1", 2), ("5ab1", 3)])
+def test_reload_rm_panel(pid: str, width: int) -> None:
+    """Restore the correct panel width even with stale stored metadata."""
+    data = family_to_entry_data(_actual_family(), [])
+    panel = next(item for item in data["devices"] if item["name"] == "Relay panel")
+    panel.update(spid=pid, rm_profile=None, channel_count=1)
+    restored = family_from_entry_data(data).rm_relay_devices
+    assert len(restored) == 1
+    assert rm_relay_channels(restored[0]) == list(range(1, width + 1))
+
+
+def test_dynamic_rm_panel_channels() -> None:
+    """Honor channel counts and sparse key lists without guessing an unknown PID."""
+    data = family_to_entry_data(_actual_family(), [])
+    panel = next(item for item in data["devices"] if item["name"] == "Relay panel")
+    panel.update(channel_count=4)
+    assert rm_relay_channels(family_from_entry_data(data).rm_relay_devices[0]) == [
+        1,
+        2,
+        3,
+        4,
+    ]
+    panel.update(spid="ffff", rm_profile=None, channel_count=1, ble_category="")
+    panel["functions"] = {"switch4_open": 65, "switch4_close": 64, "switch8_open": 129}
+    restored = family_from_entry_data(data).rm_relay_devices[0]
+    assert restored.channel_count == 8
+    assert rm_relay_channels(restored) == [4]
+    panel.update(functions={}, ble_category="SWITCH", channel_count=8)
+    assert rm_relay_channels(family_from_entry_data(data).rm_relay_devices[0]) == list(
+        range(1, 9)
     )
 
 
@@ -282,8 +316,11 @@ async def test_rm_entities_commands_and_optimistic_state(
     assert hass.states.get(tv.entity_id).state == "idle"
     assert await call("media_player", "media_next_track", tv) == b"\x13"
     assert await call("media_player", "media_previous_track", tv) == b"\x14"
-    assert await call("cover", "open_cover", curtain) == b"\x01"
+    assert await call("cover", "open_cover", curtain) == bytes.fromhex("01ff00ff0000")
     assert hass.states.get(curtain.entity_id).state == "open"
+    roller = entity("cover", f"{family_id}_{ids['Curtain B']}")
+    assert await call("cover", "close_cover", roller) == bytes.fromhex("02ff00ff0000")
+    assert await call("cover", "stop_cover", roller) == bytes.fromhex("03ff00ff0000")
     assert await call("fan", "turn_on", fan) == b"\x01"
     assert hass.states.get(fan.entity_id).state == "on"
     assert await call("fan", "turn_on", purifier) == b"\x01"
@@ -297,12 +334,12 @@ async def test_rm_entities_commands_and_optimistic_state(
     assert hass.states.get(vacuum.entity_id).state == VacuumActivity.RETURNING
     assert await call("cover", "open_cover", drying_cover) == b"\x01"
     assert await call("light", "turn_on", drying_light) == b"\x07"
-    assert await call("switch", "turn_off", relay_1) == b"\x10"
-    assert await call("switch", "turn_on", relay_1) == b"\x11"
-    assert await call("switch", "turn_off", relay_2) == b"\x20"
-    assert await call("switch", "turn_on", relay_2) == b"\x21"
-    assert await call("switch", "turn_off", relay_3) == b"\x30"
-    assert await call("switch", "turn_on", relay_3) == b"\x31"
+    assert await call("switch", "turn_off", relay_1) == b"\x01\x00"
+    assert await call("switch", "turn_on", relay_1) == b"\x01\x01"
+    assert await call("switch", "turn_off", relay_2) == b"\x02\x00"
+    assert await call("switch", "turn_on", relay_2) == b"\x02\x02"
+    assert await call("switch", "turn_off", relay_3) == b"\x04\x00"
+    assert await call("switch", "turn_on", relay_3) == b"\x04\x04"
 
     async def call_rm_action(registry_entry: er.RegistryEntry, command: str) -> bytes:
         assert registry_entry.device_id is not None
@@ -320,7 +357,9 @@ async def test_rm_entities_commands_and_optimistic_state(
 
     assert await call_rm_action(vacuum, "power") == b"\x01"
     assert await call_rm_action(fan, "oscillate") == b"\x02"
-    assert await call_rm_action(relay_1, "all_off") == b"\xf0"
+    assert await call_rm_action(relay_1, "all_off") == b"\x07\x00"
+    assert await call_rm_action(relay_1, "switch2_open") == b"\x02\x02"
+    assert await call_rm_action(roller, "motor_up") == bytes.fromhex("01ff00ff0000")
 
 
 async def test_send_rm_command_rejects_invalid_targets(

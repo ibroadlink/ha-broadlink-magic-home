@@ -129,7 +129,10 @@ class FamilyCoordinator(DataUpdateCoordinator[GatewaySet]):
                 translation_placeholders={"device": device.name},
             )
         payloads = encode_profile_commands(
-            device.rm_profile, commands, device.functions
+            device.rm_profile,
+            commands,
+            device.functions,
+            channel_count=device.channel_count,
         )
         sent = await self.gateway_set.send_remote_payloads(short_addr, payloads)
         _ensure_sent(sent)
